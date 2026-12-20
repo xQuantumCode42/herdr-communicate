@@ -22,6 +22,24 @@ You need Windows, PowerShell 7.2 or later, Herdr Desktop, and a signed-in Codex 
 
 The installer starts the local App Server built into the Codex CLI. It requires no separate server installation or setup. To update, extract the new release and run the installer again. It reuses your existing settings.
 
+## Uninstall or reinstall
+
+From the extracted ZIP folder, run this in PowerShell 7:
+
+~~~powershell
+.\uninstall-desktop.ps1
+~~~
+
+If the Communicate window has unsent text, save that text and close the window first. After uninstalling, reopen the Command Palette and verify that **Communicate · Ask / Share** is gone. Settings, request history, and Codex drafts are preserved.
+
+To reinstall, extract the ZIP you want and run **.\install-desktop.ps1** from that folder. Reopen the Command Palette, then open **Communicate · Ask / Share**. In 0.1.0, the English floating window shows **Select a target Codex tab**.
+
+If you installed into a custom Herdr settings folder, use the same **-AppHome** value for both commands.
+
+### Optional cleanup for Pi Send POC
+
+If you previously installed the separate **Communicate · Pi Send POC** test mod, wait for its test to finish and close its window. In File Explorer, open the **mods** folder in your Herdr settings directory. The default is **%USERPROFILE%\.config\herdr-app\mods**. Move the **communicate-pi-poc** folder to any folder outside **mods**. Reopen the Command Palette and check that **Communicate · Pi Send POC** is gone. The main Communicate mod stays available.
+
 ## Get started
 
 1. In a local Space, open **Communicate · Ask / Share** and click **Open a Communicate Codex tab**. This works from a regular shell or a Codex tab that is not connected.
@@ -42,7 +60,7 @@ Drag the **Herdr Communicate** title bar to move the window. Drag **◢** at the
 ## Troubleshooting
 
 - **Communicate is missing.** Reopen the Command Palette. If it still does not appear, check that the folder printed by the installer is under the settings folder for the Herdr instance you are using.
-- **The target tab is missing.** The picker shows only Codex tabs in the same local Space that are connected to Communicate. Clear the search, or click **Open a Communicate Codex tab** to open a compatible tab.
+- **The target tab is missing or cannot send.** Clear the search and confirm both Codex tabs are in the same local Space. To send, both tabs must be connected to the same App Server. Use **Open a Communicate Codex tab** if you need a connected tab.
 - **The request is Unconfirmed.** Reopen Communicate in the original Space to look up that request. Wait for confirmation before submitting the same request again.
 
 ### Optional installer settings

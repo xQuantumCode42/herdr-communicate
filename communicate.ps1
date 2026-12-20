@@ -1,7 +1,7 @@
 #Requires -Version 7.2
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory, Position = 0)][ValidateSet('ask','share','status','resume','compatible-tabs')][string]$Command,
+    [Parameter(Mandatory, Position = 0)][ValidateSet('ask','share','status','resume')][string]$Command,
     [ValidatePattern('^t[0-9a-z]+$')][string]$Source,
     [ValidatePattern('^t[0-9a-z]+$')][string]$Target,
     [ValidateLength(1,12000)][string]$Instruction,
@@ -63,7 +63,7 @@ function Read-TerminalBinding($SpaceRecord, [string]$Address, $Processes, [uri]$
         @($arguments | Where-Object { $_ -eq '--remote' -or $_ -like '--remote=*' }).Count -ne 1 -or
         $arguments -contains '--last' -or $threads.Count -ne 1 -or
         ([uri]$arguments[$remote + 1]).AbsoluteUri -cne $EndpointUri.AbsoluteUri) {
-        throw 'This Codex tab is not connected to Communicate. Use Open a Communicate Codex tab.'
+        throw "Terminal $Address must explicitly resume one thread on the selected App Server."
     }
     $thread = ([guid]$threads[0]).ToString()
     $native = (Invoke-CodexRpc $connection 'thread/read' @{ threadId = $thread; includeTurns = $false }).thread
@@ -78,16 +78,6 @@ function Read-TerminalBinding($SpaceRecord, [string]$Address, $Processes, [uri]$
     }
 }
 
-function Read-ProcessIndex {
-    $processes = Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, Name, CommandLine, CreationDate
-    $index = @{ byId = @{}; byParent = @{} }
-    foreach ($process in $processes) {
-        $index.byId[[uint32]$process.ProcessId] = $process
-        $index.byParent[[uint32]$process.ParentProcessId] += @($process)
-    }
-    return $index
-}
-
 function Read-CurrentBinding([string]$From, [string]$To) {
     if ($From -eq $To) { throw 'Source and target must be different terminals.' }
     $layout = Read-ExternalJson $app @('ls')
@@ -95,7 +85,12 @@ function Read-CurrentBinding([string]$From, [string]$To) {
         -not $_.machine -and $From -cin $_.tabs.terminals.terminal -and $To -cin $_.tabs.terminals.terminal
     })
     if ($spaces.Count -ne 1) { throw 'Both terminals must be in one local Herdr Desktop Space.' }
-    $index = Read-ProcessIndex
+    $processes = Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, Name, CommandLine, CreationDate
+    $index = @{ byId = @{}; byParent = @{} }
+    foreach ($process in $processes) {
+        $index.byId[[uint32]$process.ProcessId] = $process
+        $index.byParent[[uint32]$process.ParentProcessId] += @($process)
+    }
     $fromBinding = Read-TerminalBinding $spaces[0] $From $index $endpointUri
     $toBinding = Read-TerminalBinding $spaces[0] $To $index $endpointUri
     if ($fromBinding.thread -ceq $toBinding.thread) { throw 'The terminals must represent different Codex threads.' }
@@ -117,12 +112,11 @@ function Confirm-CurrentBinding($Saved) {
 }
 
 $newRequest = $Command -in @('ask','share')
-$compatibilityCheck = $Command -eq 'compatible-tabs'
 if ($newRequest -and (-not $Source -or -not $Target -or [string]::IsNullOrWhiteSpace($Instruction) -or
     ($RequestId -ne [guid]::Empty -and -not $PrepareOnly))) {
     throw 'Ask and Share require -Source, -Target, and -Instruction.'
 }
-if (-not $newRequest -and -not $compatibilityCheck -and ($RequestId -eq [guid]::Empty -or $Source -or $Target -or $Instruction)) {
+if (-not $newRequest -and ($RequestId -eq [guid]::Empty -or $Source -or $Target -or $Instruction)) {
     throw 'Status and resume require -RequestId and use the original stored endpoints.'
 }
 if (($Live -and $Command -ne 'status') -or ($Command -eq 'status' -and $WaitSeconds)) {
@@ -131,21 +125,16 @@ if (($Live -and $Command -ne 'status') -or ($Command -eq 'status' -and $WaitSeco
 if ($PrepareOnly -and (-not $newRequest -or $WaitSeconds)) {
     throw '-PrepareOnly creates a durable Ask or Share without starting a submission.'
 }
-if ($compatibilityCheck -and (-not $ExpectedSpace -or $Source -or $Target -or $Instruction -or $RequestId -ne [guid]::Empty)) {
-    throw 'The compatibility check requires -ExpectedSpace.'
-}
-if ($ExpectedSpace -and -not ($newRequest -or $compatibilityCheck)) {
-    throw '-ExpectedSpace is available for Ask, Share, and compatibility checks.'
-}
+if ($ExpectedSpace -and -not $newRequest) { throw '-ExpectedSpace is available for Ask and Share.' }
 if (($Command -ne 'status' -or $Live) -and -not $EndpointFile) {
     throw 'Supply -EndpointFile for any operation that connects to Codex.'
 }
 
 $request = $null
 $connection = $null
-$requestPath = if (-not $newRequest -and -not $compatibilityCheck) { Join-Path $StateDirectory ($RequestId.ToString() + '.json') }
+$requestPath = if (-not $newRequest) { Join-Path $StateDirectory ($RequestId.ToString() + '.json') }
 try {
-    if ($requestPath) { $request = Read-CommunicationRequest $requestPath }
+    if (-not $newRequest) { $request = Read-CommunicationRequest $requestPath }
     if ($Command -ne 'status' -or $Live) {
         if (-not $IsWindows) { throw 'The first slice supports Herdr Desktop on Windows.' }
         $endpointPath = (Resolve-Path -LiteralPath $EndpointFile).Path
@@ -155,26 +144,6 @@ try {
             throw 'The supplied App Server does not match the stored request.'
         }
         $connection = Open-CodexConnection $endpoint
-    }
-    if ($compatibilityCheck) {
-        $layout = Read-ExternalJson $app @('ls')
-        $space = $layout.spaces | Where-Object { $_.id -ceq $ExpectedSpace -and -not $_.machine }
-        $terminals = @($space.tabs.terminals | Where-Object app -CEQ 'codex')
-        $addresses = @(
-            if ($terminals.Count) {
-                $index = Read-ProcessIndex
-                foreach ($terminal in $terminals) {
-                    try {
-                        $binding = Read-TerminalBinding $space $terminal.terminal $index $endpointUri
-                        $binding.address
-                    } catch {
-                        # An unverified terminal must not be offered for submission.
-                    }
-                }
-            }
-        )
-        ConvertTo-Json -InputObject $addresses -Compress
-        return
     }
     $observe = { param($Phase) Find-CodexPhase $connection $Phase }
     if ($Command -eq 'status') {

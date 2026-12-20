@@ -22,6 +22,24 @@
 
 安裝器會自動啟動 Codex CLI 內建的本機 App Server，無需另外安裝或設定服務。更新時解壓新版並再次執行安裝器，即可沿用原設定。
 
+## 移除或重新安裝
+
+在 ZIP 解壓後的資料夾，用 PowerShell 7 執行：
+
+~~~powershell
+.\uninstall-desktop.ps1
+~~~
+
+如果 Communicate 視窗有尚未送出的文字，先另存並關閉該視窗。移除後重新開啟 Command Palette，確認 **Communicate · Ask / Share** 已消失。設定、請求紀錄和 Codex 終端草稿會保留。
+
+要重新安裝，解壓要使用的 ZIP，從解壓後的資料夾執行 **.\install-desktop.ps1**。重新開啟 Command Palette，選 **Communicate · Ask / Share**。0.1.0 的英文浮動視窗會顯示 **Select a target Codex tab**。
+
+如果你曾指定自訂 Herdr 設定目錄，安裝和移除都請帶入同一個 **-AppHome**。
+
+### 選用的 Pi Send POC 清理步驟
+
+如果你曾另外安裝 **Communicate · Pi Send POC**，先等測試完成，再關閉該視窗。在檔案總管開啟 Herdr 設定目錄下的 **mods** 資料夾，預設是 **%USERPROFILE%\.config\herdr-app\mods**。只把 **communicate-pi-poc** 資料夾移到 **mods** 外。重新開啟 Command Palette，確認 **Communicate · Pi Send POC** 已消失。正式 Communicate 仍可使用。
+
 ## 第一次使用
 
 1. 在本機 Space 開啟 **Communicate · Ask / Share**，點 **Open a Communicate Codex tab**。一般終端分頁和尚未連線的 Codex 分頁都可以開啟。
@@ -42,7 +60,7 @@
 ## 疑難排解
 
 - **找不到 Communicate**。關閉再打開 Command Palette。若仍找不到，檢查安裝器輸出的資料夾是否在目前 Herdr 的設定目錄。
-- **看不到目標分頁**。清單只顯示同一個本機 Space 裡、已連到 Communicate 的 Codex 分頁。請清除搜尋，或點 **Open a Communicate Codex tab** 開啟相容分頁。
+- **看不到目標分頁或無法送出**。請清除搜尋，確認兩個 Codex 分頁在同一個本機 Space。自動送出需要兩個分頁連到同一個 App Server，可點 **Open a Communicate Codex tab** 建立已連線的分頁。
 - **顯示 Unconfirmed**。在原 Space 重新開啟 Communicate，讓它查回原請求。確認前請先保留原請求，避免手動發出相同內容。
 
 ### 選用安裝參數

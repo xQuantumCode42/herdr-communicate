@@ -74,7 +74,6 @@ export default class Communicate extends View {
     this.targetPickerOpen = true;
     this.highlighted = null;
     this.jobs = [];
-    this.compatible = checking() ? ["t1", "t2"] : null;
     this.config = null;
     this.sending = false;
     this.opening = false;
@@ -129,8 +128,7 @@ export default class Communicate extends View {
   }
 
   candidates(participants = this.participants()) {
-    if (!this.compatible?.includes(this.source?.address)) return [];
-    return participants.filter((agent) => agent.address !== this.source.address && this.compatible.includes(agent.address));
+    return participants.filter((agent) => agent.address !== this.source?.address);
   }
 
   targets(candidates = this.candidates(), labels = tabLabels(this.participants())) {
@@ -158,11 +156,8 @@ export default class Communicate extends View {
   async loadJobs(cx) {
     this.loading = true;
     try {
-      const view = JSON.parse(await this.invoke("view"));
-      this.compatible = view.compatible;
-      this.jobs = view.jobs;
+      this.jobs = JSON.parse(await this.invoke("list"));
     } catch (error) {
-      this.compatible = null;
       this.error = String(error);
     } finally {
       this.loading = false;
@@ -322,11 +317,6 @@ export default class Communicate extends View {
     const target = candidates.find((agent) => agent.address === this.selected);
     const pickerOpen = this.targetPickerOpen || !target;
     const highlighted = targets.find((agent) => agent.address === this.highlighted) ?? targets[0];
-    const setupMessage = this.compatible === null
-      ? (this.error ? "Could not check Codex tabs." : "Checking Codex tabs…")
-      : this.compatible.includes(this.source.address)
-        ? "Open another Communicate Codex tab in this Space."
-        : "This tab is not connected to Communicate. Open a Communicate Codex tab to get started.";
     const label = (agent) => labels.get(agent.address) ?? agent.tab_name ?? agent.title ?? "Codex";
     const available = !pickerOpen && this.instruction.value().trim() && this.config && !this.sending && !this.submissionSaved;
     body
@@ -344,7 +334,7 @@ export default class Communicate extends View {
             .child(div().text_color(t.muted).child(agent.address === target?.address ? "Selected" : "Select"))))
           .when(!targets.length, (row) => row.child(div().text_color(t.muted).child(candidates.length
             ? "No matching tabs. Clear the search to see all targets."
-            : setupMessage)))))
+            : "Open a second Communicate Codex tab in this Space.")))))
       .when(!pickerOpen, (view) => view.child(h_flex().gap(8).items_center()
         .child(h_flex().flex_1().h(32).px(9).items_center().gap(8).rounded(5).bg(t.selected)
           .child(div().flex_1().child(label(target)))
@@ -356,7 +346,7 @@ export default class Communicate extends View {
           this.search.focus();
           cx.notify();
         }))))
-      .when(!candidates.length && (this.compatible !== null || this.error), (view) => view.child(h_flex().child(openButton())))
+      .when(!candidates.length, (view) => view.child(h_flex().child(openButton())))
       .child(div().child(this.kind === "ask" ? "Question to ask" : "Information to share"))
       .child(Textarea.new(this.instruction).id("communication-instruction").h(82).px(9)
         .rounded(6).border_1().border_color(t.input))

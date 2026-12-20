@@ -1,18 +1,13 @@
 #Requires -Version 7.2
 param(
-    [Parameter(Mandatory)][ValidateSet('submit','list','view','recover','worker','new-tab')][string]$Action,
+    [Parameter(Mandatory)][ValidateSet('submit','list','recover','worker','new-tab')][string]$Action,
     [string]$Space,
     [string]$DraftJson,
-    [guid]$RequestId = [guid]::Empty,
-    [switch]$Background
+    [guid]$RequestId = [guid]::Empty
 )
 
 $ErrorActionPreference = 'Stop'
 $PSStyle.OutputRendering = 'PlainText'
-trap {
-    [Console]::Error.WriteLine($_.Exception.Message)
-    exit 1
-}
 Import-Module (Join-Path $PSScriptRoot 'src/Workflow.psm1')
 $config = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'communicate-settings.json') | ConvertFrom-Json
 if ($config.managedServer -and $Action -in @('new-tab','submit','recover')) {
@@ -36,16 +31,6 @@ function Read-SpaceRequests {
     foreach ($file in $files) {
         $request = Read-CommunicationRequest $file.FullName
         if ($request.binding.space -ceq $Space -and $request.binding.endpoint -ceq $endpoint) { $request }
-    }
-}
-
-function Get-RecentRequests {
-    Read-SpaceRequests | Select-Object -First 6 | ForEach-Object {
-        $status = Get-CommunicationStatus $_
-        @{
-            id = $status.id; kind = $status.kind; state = $status.state; source = $status.source; target = $status.target
-            sourceLabel = $_.tabLabels.source; targetLabel = $_.tabLabels.target
-        }
     }
 }
 
@@ -74,7 +59,7 @@ switch ($Action) {
             }
             $arguments = @($config.powershell, '-NoLogo', '-NoProfile', '-File',
                 (Join-Path $PSScriptRoot 'open-codex.ps1'), $threadId.ToString())
-            $tab = @{ name = 'Communicate Codex'; space = $Space; folder = $local[0].folder; argv = $arguments; focus = -not $Background }
+            $tab = @{ name = 'Communicate Codex'; space = $Space; folder = $local[0].folder; argv = $arguments; focus = $true }
             $result = & $app do tab.new ($tab | ConvertTo-Json -Depth 5 -Compress) | Out-String | ConvertFrom-Json
             if ($LASTEXITCODE -ne 0 -or -not $result.terminal -or $result.space -cne $Space) {
                 throw 'Herdr could not open the new Codex tab in the current Space.'
@@ -107,11 +92,14 @@ switch ($Action) {
         $request | ConvertTo-Json -Depth 12
     }
     'list' {
-        ConvertTo-Json -InputObject @(Get-RecentRequests) -Depth 5
-    }
-    'view' {
-        $compatible = (& $cli compatible-tabs -ExpectedSpace $Space @cliOptions) | ConvertFrom-Json -NoEnumerate
-        @{ compatible = $compatible; jobs = @(Get-RecentRequests) } | ConvertTo-Json -Depth 5
+        $rows = @(Read-SpaceRequests | Select-Object -First 6 | ForEach-Object {
+            $status = Get-CommunicationStatus $_
+            @{
+                id = $status.id; kind = $status.kind; state = $status.state; source = $status.source; target = $status.target
+                sourceLabel = $_.tabLabels.source; targetLabel = $_.tabLabels.target
+            }
+        })
+        ConvertTo-Json -InputObject $rows -Depth 5
     }
     'recover' {
         if (-not $Space) { throw 'Recovery requires a current local Space.' }
