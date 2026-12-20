@@ -1,0 +1,14 @@
+{
+  "place": "none",
+  "title": "Herdr Communicate",
+  "version": "0.1.0",
+  "overlay": { "kind": "window", "key": "herdr-communicate", "at": { "x": 96, "y": 76 } },
+  "palette": [
+    {
+      "title": "Communicate · Ask / Share",
+      "command": "mod.open",
+      "args": { "name": "herdr-communicate" },
+      "words": "communicate ask share Codex"
+    }
+  ]
+}
