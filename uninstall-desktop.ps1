@@ -48,6 +48,8 @@ $manifest = Join-Path $mod 'mod.json'
 if (Test-Path -LiteralPath $manifest -PathType Leaf) {
     Copy-Item -LiteralPath $manifest -Destination $backup
 }
+Import-Module (Join-Path $PSScriptRoot 'desktop/NativeCodexLauncher.psm1')
+Disable-NativeCodexLauncher $AppHome $mod
 # With no view entry, Herdr drops the mod. Existing settings and workers stay in place.
 Move-Item -LiteralPath $entry -Destination (Join-Path $backup 'main.js')
 Write-Output "Removed Herdr Communicate. Backup saved at $backup"

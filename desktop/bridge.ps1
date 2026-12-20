@@ -46,17 +46,7 @@ switch ($Action) {
         $server = Get-Content -Raw -LiteralPath $config.endpointFile | ConvertFrom-Json
         $connection = Open-CodexConnection $server
         try {
-            $thread = (Invoke-CodexRpc $connection 'thread/start' @{ cwd = $local[0].folder; ephemeral = $false }).thread
-            $threadId = [guid]$thread.id
-            if ($threadId -eq [guid]::Empty) { throw 'Codex did not return a usable session ID.' }
-            # Codex only materializes a new rollout after something has been recorded.
-            # Persist a neutral connection marker without starting a model turn.
-            $null = Invoke-CodexRpc $connection 'thread/inject_items' @{
-                threadId = $threadId.ToString()
-                items = @(@{ type = 'message'; role = 'user'; content = @(
-                    @{ type = 'input_text'; text = '[Herdr Communicate setup] This new Codex session is connected.' }
-                ) })
-            }
+            $threadId = New-CommunicateCodexThread $connection $local[0].folder
             $arguments = @($config.powershell, '-NoLogo', '-NoProfile', '-File',
                 (Join-Path $PSScriptRoot 'open-codex.ps1'), $threadId.ToString())
             $tab = @{ name = 'Communicate Codex'; space = $Space; folder = $local[0].folder; argv = $arguments; focus = $true }

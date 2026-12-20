@@ -15,7 +15,8 @@ if (-not $AppHome) {
     elseif ($env:XDG_CONFIG_HOME) { Join-Path $env:XDG_CONFIG_HOME 'herdr-app' }
     else { Join-Path $env:USERPROFILE '.config/herdr-app' }
 }
-$destination = Join-Path ($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($AppHome)) 'mods/herdr-communicate'
+$AppHome = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($AppHome)
+$destination = Join-Path $AppHome 'mods/herdr-communicate'
 $settings = Join-Path $destination 'communicate-settings.json'
 $previous = $null
 if (Test-Path -LiteralPath $destination) {
@@ -24,6 +25,8 @@ if (Test-Path -LiteralPath $destination) {
         throw "A different mod already occupies $destination."
     }
 }
+Import-Module (Join-Path $PSScriptRoot 'desktop/NativeCodexLauncher.psm1')
+Test-NativeCodexLauncherInstall $AppHome $destination
 if (-not $PSBoundParameters.ContainsKey('StateDirectory') -and $previous.stateDirectory) {
     $StateDirectory = $previous.stateDirectory
 }
@@ -70,4 +73,6 @@ foreach ($name in 'CodexTransport.psm1', 'Workflow.psm1') {
     powershell = (Get-Process -Id $PID).Path
 } | ConvertTo-Json | Set-Content -LiteralPath $settings -Encoding utf8NoBOM
 Copy-ModFile (Join-Path $PSScriptRoot 'desktop/mod.json') (Join-Path $destination 'mod.json')
+Enable-NativeCodexLauncher $AppHome $destination
+Write-Information 'New local tabs opened from New tab → Codex in Herdr are ready to use Communicate.' -InformationAction Continue
 $destination

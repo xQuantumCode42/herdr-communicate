@@ -63,7 +63,7 @@ function Read-TerminalBinding($SpaceRecord, [string]$Address, $Processes, [uri]$
         @($arguments | Where-Object { $_ -eq '--remote' -or $_ -like '--remote=*' }).Count -ne 1 -or
         $arguments -contains '--last' -or $threads.Count -ne 1 -or
         ([uri]$arguments[$remote + 1]).AbsoluteUri -cne $EndpointUri.AbsoluteUri) {
-        throw "Terminal $Address must explicitly resume one thread on the selected App Server."
+        throw 'This Codex tab is not connected to Communicate. Use New tab → Codex to open a connected tab in the same Space.'
     }
     $thread = ([guid]$threads[0]).ToString()
     $native = (Invoke-CodexRpc $connection 'thread/read' @{ threadId = $thread; includeTurns = $false }).thread

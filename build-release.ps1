@@ -10,6 +10,7 @@ $destination = Join-Path $output "$name.zip"
 $files = @(
     'README.md', 'README.zh-TW.md', 'install-desktop.ps1', 'uninstall-desktop.ps1', 'communicate.ps1',
     'desktop/mod.json', 'desktop/main.js', 'desktop/bridge.ps1', 'desktop/ManagedServer.psm1', 'desktop/open-codex.ps1',
+    'desktop/NativeCodexLauncher.psm1',
     'src/CodexTransport.psm1', 'src/Workflow.psm1'
 )
 try {

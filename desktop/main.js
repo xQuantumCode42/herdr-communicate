@@ -76,7 +76,6 @@ export default class Communicate extends View {
     this.jobs = [];
     this.config = null;
     this.sending = false;
-    this.opening = false;
     this.submissionSaved = false;
     this.loading = false;
     this.searchFocused = false;
@@ -163,25 +162,6 @@ export default class Communicate extends View {
       this.loading = false;
       cx.notify();
     }
-  }
-
-  openCodex(cx) {
-    if (!this.space || !this.config || this.opening || this.sending) return;
-    this.opening = true;
-    this.error = "";
-    cx.notify();
-    cx.spawn(async (cx) => {
-      try {
-        const result = JSON.parse(await this.invoke("new-tab"));
-        if (!result.terminal) throw new Error("Herdr did not report a new tab.");
-        closeOverlay(props().overlay);
-      } catch (error) {
-        this.error = String(error);
-      } finally {
-        this.opening = false;
-        cx.notify();
-      }
-    });
   }
 
   send(cx) {
@@ -299,16 +279,14 @@ export default class Communicate extends View {
       .rounded(6).bg(active ? t.selected : t.raised)
       .text_color(enabled ? t.foreground : t.dim)
       .when(enabled, (element) => element.cursor_pointer().on_click(onClick)).child(label);
-    const openButton = () => button("open-codex", this.opening ? "Opening…" : "Open a Communicate Codex tab",
-      true, (_, cx) => this.openCodex(cx), Boolean(this.space && this.config && !this.opening && !this.sending));
     if (!this.space || !this.source) {
       body
         .child(div().text_size(15).child("Connect two Codex tabs in the same Space"))
         .child(div().text_color(t.muted).child(this.space
-          ? "Open a Communicate Codex tab, then run Communicate from that tab to open a second one."
+          ? "Open two tabs from New tab → Codex, then open Communicate from one of them."
           : "Open a local Herdr Space and launch Communicate again."))
         .when(this.error, (view) => view.child(div().text_color(t.blocked).child(this.error)));
-      return this.frame(body, this.space ? [openButton()] : [], t);
+      return this.frame(body, [], t);
     }
     const participants = this.participants();
     const labels = tabLabels(participants);
@@ -334,7 +312,7 @@ export default class Communicate extends View {
             .child(div().text_color(t.muted).child(agent.address === target?.address ? "Selected" : "Select"))))
           .when(!targets.length, (row) => row.child(div().text_color(t.muted).child(candidates.length
             ? "No matching tabs. Clear the search to see all targets."
-            : "Open a second Communicate Codex tab in this Space.")))))
+            : "Open another Codex tab in this Space from New tab → Codex.")))))
       .when(!pickerOpen, (view) => view.child(h_flex().gap(8).items_center()
         .child(h_flex().flex_1().h(32).px(9).items_center().gap(8).rounded(5).bg(t.selected)
           .child(div().flex_1().child(label(target)))
@@ -346,7 +324,6 @@ export default class Communicate extends View {
           this.search.focus();
           cx.notify();
         }))))
-      .when(!candidates.length, (view) => view.child(h_flex().child(openButton())))
       .child(div().child(this.kind === "ask" ? "Question to ask" : "Information to share"))
       .child(Textarea.new(this.instruction).id("communication-instruction").h(82).px(9)
         .rounded(6).border_1().border_color(t.input))

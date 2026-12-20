@@ -154,4 +154,18 @@ function Find-CodexPhase {
     return @{ state = 'completed'; queueId = $queueId; turnId = $turn.id; nativeStatus = $turn.status; answer = $answers[0].text }
 }
 
-Export-ModuleMember -Function Open-CodexConnection, Invoke-CodexRpc, Submit-CodexPhase, Find-CodexPhase
+function New-CommunicateCodexThread($Connection, [string]$Directory) {
+    $thread = (Invoke-CodexRpc $Connection 'thread/start' @{ cwd = $Directory; ephemeral = $false }).thread
+    $threadId = [guid]$thread.id
+    if ($threadId -eq [guid]::Empty) { throw 'Codex did not return a usable session ID.' }
+    # Record a connection marker so the new session can be resumed before its first turn.
+    $null = Invoke-CodexRpc $Connection 'thread/inject_items' @{
+        threadId = $threadId.ToString()
+        items = @(@{ type = 'message'; role = 'user'; content = @(
+            @{ type = 'input_text'; text = '[Herdr Communicate setup] This new Codex session is connected.' }
+        ) })
+    }
+    return $threadId
+}
+
+Export-ModuleMember -Function Open-CodexConnection, Invoke-CodexRpc, Submit-CodexPhase, Find-CodexPhase, New-CommunicateCodexThread
